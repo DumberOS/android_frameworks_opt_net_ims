@@ -82,9 +82,9 @@ public class ImsUt implements ImsUtInterface {
     private static final int SERVICE_CLASS_VOICE = (1 << 0);
 
     // For synchronization of private variables
-    private Object mLockObj = new Object();
+    protected Object mLockObj = new Object();
     private final IImsUt miUt;
-    private HashMap<Integer, Message> mPendingCmds =
+    protected HashMap<Integer, Message> mPendingCmds =
             new HashMap<Integer, Message>();
     private Registrant mSsIndicationRegistrant;
     private Executor mExecutor = Runnable::run;

@@ -556,44 +556,44 @@ public class ImsCall implements ICall {
     }
 
     // List of update operation for IMS call control
-    private static final int UPDATE_NONE = 0;
+    protected static final int UPDATE_NONE = 0;
     private static final int UPDATE_HOLD = 1;
     private static final int UPDATE_HOLD_MERGE = 2;
     private static final int UPDATE_RESUME = 3;
-    private static final int UPDATE_MERGE = 4;
+    protected static final int UPDATE_MERGE = 4;
     private static final int UPDATE_EXTEND_TO_CONFERENCE = 5;
     private static final int UPDATE_UNSPECIFIED = 6;
 
     // For synchronization of private variables
-    private Object mLockObj = new Object();
-    private Context mContext;
+    protected Object mLockObj = new Object();
+    protected Context mContext;
 
     // true if the call is established & in the conversation state
     private boolean mInCall = false;
     // true if the call is on hold
     // If it is triggered by the local, mute the call. Otherwise, play local hold tone
     // or network generated media.
-    private boolean mHold = false;
+    protected boolean mHold = false;
     // true if the call is on mute
     private boolean mMute = false;
     // It contains the exclusive call update request. Refer to UPDATE_*.
-    private int mUpdateRequest = UPDATE_NONE;
+    public int mUpdateRequest = UPDATE_NONE;
 
-    private ImsCall.Listener mListener = null;
+    protected ImsCall.Listener mListener = null;
 
     // When merging two calls together, the "peer" call that will merge into this call.
-    private ImsCall mMergePeer = null;
+    protected ImsCall mMergePeer = null;
     // When merging two calls together, the "host" call we are merging into.
-    private ImsCall mMergeHost = null;
+    protected ImsCall mMergeHost = null;
 
     // True if Conference request was initiated by
     // Foreground Conference call else it will be false
     private boolean mMergeRequestedByConference = false;
     // Wrapper call session to interworking the IMS service (server).
-    private ImsCallSession mSession = null;
+    protected ImsCallSession mSession = null;
     // Call profile of the current session.
     // It can be changed at anytime when the call is updated.
-    private ImsCallProfile mCallProfile = null;
+    protected ImsCallProfile mCallProfile = null;
     // Call profile to be updated after the application's action (accept/reject)
     // to the call update. After the application's action (accept/reject) is done,
     // it will be set to null.
@@ -605,7 +605,7 @@ public class ImsCall implements ICall {
 
     // The temporary ImsCallSession that could represent the merged call once
     // we receive notification that the merge was successful.
-    private ImsCallSession mTransientConferenceSession = null;
+    protected ImsCallSession mTransientConferenceSession = null;
     // While a merge is progressing, we bury any session termination requests
     // made on the original ImsCallSession until we have closure on the merge request
     // If the request ultimately fails, we need to act on the termination request
@@ -634,7 +634,7 @@ public class ImsCall implements ICall {
      * radio indicating that the call was terminated, we should override any burying of the
      * termination due to an ongoing conference merge.
      */
-    private boolean mTerminationRequestPending = false;
+    protected boolean mTerminationRequestPending = false;
 
     /**
      * For multi-party IMS calls (e.g. conferences), determines if this {@link ImsCall} is the one
@@ -647,7 +647,7 @@ public class ImsCall implements ICall {
      * When {@code false}, this {@link ImsCall} is a member of a conference started on another
      * device.
      */
-    private boolean mIsConferenceHost = false;
+    protected boolean mIsConferenceHost = false;
 
     /**
      * Tracks whether this {@link ImsCall} has been a video call at any point in its lifetime.
@@ -671,7 +671,7 @@ public class ImsCall implements ICall {
     /**
      * The current ImsCallSessionListenerProxy.
      */
-    private ImsCallSessionListenerProxy mImsCallSessionListenerProxy;
+    protected ImsCallSessionListenerProxy mImsCallSessionListenerProxy;
 
     /**
      * When calling {@link #terminate(int, int)}, an override for the termination reason which the
@@ -1907,7 +1907,7 @@ public class ImsCall implements ICall {
     /**
      * Creates an IMS call session listener.
      */
-    private ImsCallSession.Listener createCallSessionListener() {
+    protected ImsCallSession.Listener createCallSessionListener() {
         mImsCallSessionListenerProxy = new ImsCallSessionListenerProxy();
         return mImsCallSessionListenerProxy;
     }
@@ -1928,7 +1928,7 @@ public class ImsCall implements ICall {
         return mListener;
     }
 
-    private ImsCall createNewCall(ImsCallSession session, ImsCallProfile profile) {
+    protected ImsCall createNewCall(ImsCallSession session, ImsCallProfile profile) {
         ImsCall call = new ImsCall(mContext, profile);
 
         try {
@@ -2140,7 +2140,7 @@ public class ImsCall implements ICall {
         return false;
     }
 
-    private void setTransientSessionAsPrimary(ImsCallSession transientSession) {
+    protected void setTransientSessionAsPrimary(ImsCallSession transientSession) {
         synchronized (ImsCall.this) {
             mSession.setListener(null, null);
             mSession = transientSession;
@@ -2440,7 +2440,7 @@ public class ImsCall implements ICall {
      *
      * @param reasonInfo The {@link ImsReasonInfo} why the merge failed.
      */
-    private void processMergeFailed(ImsReasonInfo reasonInfo) {
+    protected void processMergeFailed(ImsReasonInfo reasonInfo) {
         logi("processMergeFailed :: reason=" + reasonInfo);
 
         ImsCall.Listener listener;
@@ -3578,7 +3578,7 @@ public class ImsCall implements ICall {
      * @param updateRequest The update request.
      * @return The string representation.
      */
-    private String updateRequestToString(int updateRequest) {
+    protected String updateRequestToString(int updateRequest) {
         switch (updateRequest) {
             case UPDATE_NONE:
                 return "NONE";
@@ -3667,7 +3667,7 @@ public class ImsCall implements ICall {
      *
      * @return {@code true} if the call is the merge host.
      */
-    private boolean isMergeHost() {
+    protected boolean isMergeHost() {
         return mMergePeer != null && mMergeHost == null;
     }
 
@@ -3676,7 +3676,7 @@ public class ImsCall implements ICall {
      *
      * @return {@code true} if the call is the merge peer.
      */
-    private boolean isMergePeer() {
+    protected boolean isMergePeer() {
         return mMergePeer == null && mMergeHost != null;
     }
 
@@ -3949,7 +3949,7 @@ public class ImsCall implements ICall {
      * Log a string to the radio buffer at the info level.
      * @param s The message to log
      */
-    private void logi(String s) {
+    protected void logi(String s) {
         Log.i(TAG, appendImsCallInfoToString(s));
     }
 
@@ -3957,7 +3957,7 @@ public class ImsCall implements ICall {
      * Log a string to the radio buffer at the debug level.
      * @param s The message to log
      */
-    private void logd(String s) {
+    protected void logd(String s) {
         Log.d(TAG, appendImsCallInfoToString(s));
     }
 
@@ -3973,7 +3973,7 @@ public class ImsCall implements ICall {
      * Log a string to the radio buffer at the error level.
      * @param s The message to log
      */
-    private void loge(String s) {
+    protected void loge(String s) {
         Log.e(TAG, appendImsCallInfoToString(s));
     }
 
@@ -3982,7 +3982,7 @@ public class ImsCall implements ICall {
      * @param s The message to log
      * @param t The associated throwable
      */
-    private void loge(String s, Throwable t) {
+    protected void loge(String s, Throwable t) {
         Log.e(TAG, appendImsCallInfoToString(s), t);
     }
 }

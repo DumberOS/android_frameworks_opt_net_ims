@@ -81,6 +81,7 @@ import com.android.telephony.Rlog;
 
 import java.io.FileDescriptor;
 import java.io.PrintWriter;
+import java.lang.reflect.Constructor;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Set;
@@ -437,18 +438,19 @@ public class ImsManager implements FeatureUpdates {
     // Replaced With mock for testing
     private MmTelFeatureConnectionFactory mMmTelFeatureConnectionFactory =
             MmTelFeatureConnection::new;
-    private final SubscriptionManagerProxy mSubscriptionManagerProxy;
+    protected final SubscriptionManagerProxy mSubscriptionManagerProxy;
     private final SettingsProxy mSettingsProxy;
 
-    private Context mContext;
-    private CarrierConfigManager mConfigManager;
-    private int mPhoneId;
+    protected Context mContext;
+    protected CarrierConfigManager mConfigManager;
+    protected int mPhoneId;
     private TelephonyManager mTelephonyManager;
-    private AtomicReference<MmTelFeatureConnection> mMmTelConnectionRef = new AtomicReference<>();
+    protected AtomicReference<MmTelFeatureConnection> mMmTelConnectionRef =
+            new AtomicReference<>();
     // Used for debug purposes only currently
     private boolean mConfigUpdated = false;
     private BinderCacheManager<ITelephony> mBinderCache;
-    private ImsConfigListener mImsConfigListener;
+    protected ImsConfigListener mImsConfigListener;
 
     public static final String TRUE = "true";
     public static final String FALSE = "false";
@@ -459,7 +461,7 @@ public class ImsManager implements FeatureUpdates {
 
     // A log prefix added to some instances of ImsManager to make it distinguishable from others.
     // - "IM" added to ImsManager for ImsManagers created using getInstance.
-    private String mLogTagPostfix = "";
+    protected String mLogTagPostfix = "";
 
     /**
      * Gets a manager instance and blocks for a limited period of time, connecting to the
@@ -480,7 +482,7 @@ public class ImsManager implements FeatureUpdates {
         synchronized (IMS_MANAGER_INSTANCES) {
             instanceManager = IMS_MANAGER_INSTANCES.get(phoneId);
             if (instanceManager == null) {
-                ImsManager m = new ImsManager(context, phoneId);
+                ImsManager m = createImsManager(context, phoneId);
                 instanceManager = new InstanceManager(m);
                 IMS_MANAGER_INSTANCES.put(phoneId, instanceManager);
             }
@@ -488,6 +490,29 @@ public class ImsManager implements FeatureUpdates {
         // If the ImsManager became disconnected for some reason, try to reconnect it now.
         instanceManager.reconnect();
         return instanceManager.getInstance();
+    }
+
+    private static ImsManager createImsManager(Context context, int phoneId) {
+        synchronized (IMS_MANAGER_INSTANCES) {
+            if (!SystemProperties.getBoolean("sys.phh.stock_mtk_ims", false)
+                    || !"0".equals(SystemProperties.get(
+                            "ro.vendor.mtk_telephony_add_on_policy", "0"))) {
+                return new ImsManager(context, phoneId);
+            }
+
+            try {
+                Class<?> managerClass = Class.forName("com.mediatek.ims.internal.MtkImsManager");
+                Constructor<?> constructor = managerClass.getDeclaredConstructor(
+                        Context.class, int.class);
+                constructor.setAccessible(true);
+                ImsManager manager = (ImsManager) constructor.newInstance(context, phoneId);
+                Rlog.d(TAG, "Using stock MtkImsManager for phoneId " + phoneId);
+                return manager;
+            } catch (Exception | LinkageError e) {
+                Rlog.e(TAG, "Unable to create MtkImsManager; using AOSP ImsManager", e);
+                return new ImsManager(context, phoneId);
+            }
+        }
     }
 
     /**
@@ -509,8 +534,8 @@ public class ImsManager implements FeatureUpdates {
         // Only listen for the READY state from the MmTelFeature here.
         ArrayList<Integer> readyFilter = new ArrayList<>();
         readyFilter.add(ImsFeature.STATE_READY);
-        return new FeatureConnector<>(context, phoneId, ImsManager::new, logPrefix, readyFilter,
-                listener, executor);
+        return new FeatureConnector<>(context, phoneId, ImsManager::createImsManager, logPrefix,
+                readyFilter, listener, executor);
     }
 
     public static boolean isImsSupportedOnDevice(Context context) {
@@ -1088,7 +1113,7 @@ public class ImsManager implements FeatureUpdates {
      * Returns whether turning off ims is allowed by platform.
      * The platform property may override the carrier config.
      */
-    private boolean isTurnOffImsAllowedByPlatform() {
+    protected boolean isTurnOffImsAllowedByPlatform() {
         // We first read the per slot value. If doesn't exist, we read the general value. If still
         // doesn't exist, we use the hardcoded default value.
         if (SystemProperties.getInt(PROPERTY_DBG_ALLOW_IMS_OFF_OVERRIDE +
@@ -1452,7 +1477,7 @@ public class ImsManager implements FeatureUpdates {
         }
     }
 
-    private int getSubId() {
+    protected int getSubId() {
         return mSubscriptionManagerProxy.getSubscriptionId(mPhoneId);
     }
 
@@ -1606,7 +1631,7 @@ public class ImsManager implements FeatureUpdates {
      *
      * Format of EF IST is defined in 3GPP TS 31.103 (Section 4.2.7).
      */
-    private boolean isGbaValid() {
+    protected boolean isGbaValid() {
         if (getBooleanCarrierConfig(
                 CarrierConfigManager.KEY_CARRIER_IMS_GBA_REQUIRED_BOOL)) {
             if (mTelephonyManager == null) {
@@ -1786,7 +1811,7 @@ public class ImsManager implements FeatureUpdates {
     /**
      * Update VoLTE config
      */
-    private void updateVoiceCellFeatureValue(CapabilityChangeRequest request, boolean isNonTty) {
+    protected void updateVoiceCellFeatureValue(CapabilityChangeRequest request, boolean isNonTty) {
         boolean available = isVolteEnabledByPlatform();
         boolean enabled = isEnhanced4gLteModeSettingEnabledByUser();
         boolean isProvisioned = isVolteProvisionedOnDevice();
@@ -2091,7 +2116,7 @@ public class ImsManager implements FeatureUpdates {
     /**
      * Do NOT use this directly, instead use {@link #getInstance(Context, int)}.
      */
-    private ImsManager(Context context, int phoneId) {
+    protected ImsManager(Context context, int phoneId) {
         mContext = context;
         mPhoneId = phoneId;
         mTelephonyManager = context.getSystemService(TelephonyManager.class);
@@ -2650,7 +2675,7 @@ public class ImsManager implements FeatureUpdates {
         changeMmTelCapability(request);
     }
 
-    private void changeMmTelCapability(CapabilityChangeRequest r) throws ImsException {
+    protected void changeMmTelCapability(CapabilityChangeRequest r) throws ImsException {
         MmTelFeatureConnection c = getOrThrowExceptionIfServiceUnavailable();
         try {
             logi("changeMmTelCapability: changing capabilities for sub: " + getSubId()
@@ -3002,7 +3027,7 @@ public class ImsManager implements FeatureUpdates {
     /**
      * @return An Executor that should be used to execute potentially long-running operations.
      */
-    private Executor getImsThreadExecutor() {
+    protected Executor getImsThreadExecutor() {
         return mExecutor;
     }
 
@@ -3012,7 +3037,7 @@ public class ImsManager implements FeatureUpdates {
      * @param key config key defined in CarrierConfigManager
      * @return boolean value of corresponding key.
      */
-    private boolean getBooleanCarrierConfig(String key) {
+    protected boolean getBooleanCarrierConfig(String key) {
         PersistableBundle b = null;
         if (mConfigManager != null) {
             // If an invalid subId is used, this bundle will contain default values.
@@ -3032,7 +3057,7 @@ public class ImsManager implements FeatureUpdates {
      * @param key config key defined in CarrierConfigManager
      * @return integer value of corresponding key.
      */
-    private int getIntCarrierConfig(String key) {
+    protected int getIntCarrierConfig(String key) {
         PersistableBundle b = null;
         if (mConfigManager != null) {
             // If an invalid subId is used, this bundle will contain default values.
@@ -3052,7 +3077,7 @@ public class ImsManager implements FeatureUpdates {
      * @param key config key defined in CarrierConfigManager
      * @return int[] values of the corresponding key.
      */
-    private int[] getIntArrayCarrierConfig(String key) {
+    protected int[] getIntArrayCarrierConfig(String key) {
         PersistableBundle b = null;
         if (mConfigManager != null) {
             // If an invalid subId is used, this bundle will contain default values.
@@ -3173,7 +3198,7 @@ public class ImsManager implements FeatureUpdates {
      *
      * @param profile a call profile to make the call
      */
-    private ImsCallSession createCallSession(ImsCallProfile profile) throws ImsException {
+    public ImsCallSession createCallSession(ImsCallProfile profile) throws ImsException {
         try {
             MmTelFeatureConnection c = mMmTelConnectionRef.get();
             // Throws an exception if the ImsService Feature is not ready to accept commands.
@@ -3209,7 +3234,7 @@ public class ImsManager implements FeatureUpdates {
     /**
      * Used for turning on IMS.if its off already
      */
-    private void turnOnIms() throws ImsException {
+    protected void turnOnIms() throws ImsException {
         mTelephonyManager.enableIms(mPhoneId);
     }
 
@@ -3223,7 +3248,7 @@ public class ImsManager implements FeatureUpdates {
      * Used for turning off IMS completely in order to make the device CSFB'ed.
      * Once turned off, all calls will be over CS.
      */
-    private void turnOffIms() throws ImsException {
+    protected void turnOffIms() throws ImsException {
         mTelephonyManager.disableIms(mPhoneId);
     }
 
@@ -3412,7 +3437,7 @@ public class ImsManager implements FeatureUpdates {
         }
     }
 
-    private boolean isDataEnabled() {
+    protected boolean isDataEnabled() {
         if (mTelephonyManager == null) {
             loge("isDataEnabled: TelephonyManager not available, returning false...");
             return false;
@@ -3490,7 +3515,7 @@ public class ImsManager implements FeatureUpdates {
         return required;
     }
 
-    private static String booleanToPropertyString(boolean bool) {
+    protected static String booleanToPropertyString(boolean bool) {
         return bool ? "1" : "0";
     }
 
@@ -3690,7 +3715,7 @@ public class ImsManager implements FeatureUpdates {
      * @param subId The sub id to check.
      * @return {@code true} if valid, {@code false} otherwise.
      */
-    private boolean isSubIdValid(int subId) {
+    protected boolean isSubIdValid(int subId) {
         return mSubscriptionManagerProxy.isValidSubscriptionId(subId) &&
                 subId != SubscriptionManager.DEFAULT_SUBSCRIPTION_ID;
     }
